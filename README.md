@@ -14,6 +14,19 @@ From the creator of [AI Tool Drop](https://mohaabdelkarim.gumroad.com/) ·
 [mohabdelkarim.com](https://www.mohabdelkarim.com/) ·
 [@mohabdelkarim](https://github.com/mohabdelkarim)
 
+## Quick tour
+
+Paste `{"mcpServers":{"demo":{"command":"node","args":"demo.js"}}}` into the validator. Replace the string with `["demo.js"]` and validate again. Use sample values instead of credentials.
+
+<details>
+<summary>Preview MCP Config Validator</summary>
+
+![MCP Config Validator interface](.github/tour.jpg)
+
+</details>
+
+For versioned configurations across several project types, see [stackmind](https://github.com/mohabdelkarim/stackmind).
+
 ## Why this exists
 
 Cursor reads `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global). A tiny JSON mistake often fails silently until you waste time restarting and reading MCP logs. This tool checks the shape of your config in seconds.
