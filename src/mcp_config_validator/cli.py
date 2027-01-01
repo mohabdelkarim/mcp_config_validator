@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 import argparse
-import json
+import io
 import sys
 from pathlib import Path
 from typing import Sequence
 
 from mcp_config_validator.validate import (
     Severity,
-    count_servers,
+    check,
     format_report,
-    parse_and_validate,
 )
 
 
@@ -29,41 +28,39 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="Treat warnings as errors for the exit code",
+        help="Fail on warnings too",
     )
     return parser
 
 
+def _read(path: str | None) -> str:
+    # utf-8-sig also accepts the byte order mark that some Windows editors add.
+    if path and path != "-":
+        return Path(path).read_bytes().decode("utf-8-sig")
+    return sys.stdin.buffer.read().decode("utf-8-sig")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(list(argv) if argv is not None else None)
+    args = build_parser().parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        # Names in the file may hold characters that the terminal cannot show.
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
 
-    if args.path and args.path != "-":
-        path = Path(args.path)
-        try:
-            raw = path.read_text(encoding="utf-8")
-        except OSError as exc:
-            print(f"ERROR could not read {path}: {exc}", file=sys.stderr)
-            return 1
-    else:
-        raw = sys.stdin.read()
-
-    findings = parse_and_validate(raw)
-    server_count = 0
+    source = args.path if args.path and args.path != "-" else "stdin"
     try:
-        parsed = json.loads(raw)
-        server_count = count_servers(parsed)
-    except json.JSONDecodeError:
-        server_count = 0
-
-    print(format_report(findings, server_count=server_count))
-
-    errors = sum(1 for f in findings if f.severity == Severity.ERROR)
-    warnings = sum(1 for f in findings if f.severity == Severity.WARNING)
-    if errors:
+        raw = _read(args.path)
+    except OSError as exc:
+        print(f"ERROR could not read {source}: {exc.strerror or exc}", file=sys.stderr)
         return 1
-    if args.strict and warnings:
+    except UnicodeDecodeError:
+        print(f"ERROR {source} is not UTF-8 text; save it as UTF-8 and try again", file=sys.stderr)
         return 1
-    return 0
+
+    result = check(raw)
+    print(format_report(result.findings, result.server_count, strict=args.strict))
+    has_error = any(f.severity is Severity.ERROR for f in result.findings)
+    return int(has_error or (args.strict and bool(result.findings)))
 
 
 if __name__ == "__main__":

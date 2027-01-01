@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp_config_validator"
-version = "0.1.0"
+version = "0.2.0"
 description = "Validate Cursor mcp.json MCP configs and catch common mcpServers mistakes"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,12 +22,14 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+browser = ["pytest>=8.0", "playwright>=1.50"]
 
 [project.scripts]
 mcp_config_validator = "mcp_config_validator.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/mohabdelkarim/mcp_config_validator"
+Homepage = "https://mohabdelkarim.github.io/mcp_config_validator/"
+Changelog = "https://github.com/mohabdelkarim/mcp_config_validator/blob/main/CHANGELOG.md"
 Repository = "https://github.com/mohabdelkarim/mcp_config_validator"
 
 [tool.setuptools.packages.find]
