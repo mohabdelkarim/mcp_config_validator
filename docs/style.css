@@ -176,7 +176,10 @@ button.plain {
 .wide .more { position: absolute; left: 0; }
 
 /* On a narrow screen the checked file is shown with each note under its line */
-.narrow .sheet { display: block; }
+/* (the width matches the one in app.js; in CSS it also holds before the script runs) */
+@media (max-width: 900px) {
+  .sheet { display: block; }
+}
 .review { padding: 8px 0; }
 .review .row { display: flex; }
 .review .row > span { flex: none; width: 40px; padding-right: 10px; color: var(--soft); text-align: right; }

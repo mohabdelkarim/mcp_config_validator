@@ -212,3 +212,15 @@ def test_every_rule_is_explained(page: Page) -> None:
     help_text = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
     explained = re.findall(r"^    (\w+): \[", help_text, re.MULTILINE)
     assert sorted(explained) == sorted(RULES)
+
+
+@pytest.mark.parametrize("width", [320, 768])
+def test_narrow_layout_does_not_wait_for_the_script(browser: Browser, site: str, width: int) -> None:
+    page = browser.new_page(viewport={"width": width, "height": 800}, java_script_enabled=False)
+    page.goto(site)
+    sheet = page.locator(".sheet").bounding_box()
+    file = page.locator(".file").bounding_box()
+    page.close()
+    assert sheet and file
+    assert sheet["x"] + sheet["width"] <= width
+    assert file["width"] == sheet["width"]
