@@ -22,6 +22,8 @@
   const URL_FORBIDDEN = /[\x00-\x20\x7f\u00a0]/;
   const HOST = /^(\[[0-9A-Fa-f:.]+\]|[^:\[\]<>^|\\"`{}%@]+)(?::([0-9]*))?$/;
   const LOOPBACK = /^(?:(?:.+\.)?localhost|127(?:\.[0-9]{1,3}){3}|\[::1\])$/i;
+  // Parsers give up at different depths, so both validators stop at the same one.
+  const MAX_DEPTH = 100;
   const WARNINGS = new Set([
     "no_servers", "transport_conflict", "command_ambiguous", "url_http",
     "field_without_command", "field_without_url",
@@ -38,6 +40,7 @@
   // members is a Map of name to { keyStart, value }, holding the last definition of each name.
   function parse(text) {
     let at = text.startsWith("\ufeff") ? 1 : 0;
+    let depth = 0;
     const fail = (message, offset = at) => { throw new JsonError(message, offset); };
 
     function skipSpace() {
@@ -124,8 +127,13 @@
       skipSpace();
       const start = at;
       if (at >= text.length) fail("The file ends where a value should be");
-      if (text[at] === "{") return object();
-      if (text[at] === "[") return list();
+      if (text[at] === "{" || text[at] === "[") {
+        depth += 1;
+        if (depth > MAX_DEPTH) fail("The file is nested too deeply");
+        const node = text[at] === "{" ? object() : list();
+        depth -= 1;
+        return node;
+      }
       if (text[at] === '"') return string();
       if (text[at] === "'") fail("Use double quotes instead of single quotes");
       if (text[at] === "/") fail("Comments are not allowed in JSON");
@@ -152,7 +160,10 @@
     return node;
   }
 
-  const quote = (text) => JSON.stringify(text);
+  // Escapes the same characters as _quote in validate.py.
+  const CONTROL = /[\x7f-\x9f\u2028-\u202e\u2066-\u2069]/g;
+  const quote = (text) => JSON.stringify(text)
+    .replace(CONTROL, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
   function join(path) {
     return path.reduce((text, part) => {
@@ -191,11 +202,12 @@
     const text = command.replace(OUTER_SPACE, "");
     if (!HAS_SPACE.test(text)) return null;
     const isPath = PATH_START.test(text);
-    if (FLAG.test(text) || SECOND_PATH.test(text) || PROGRAM_THEN_MORE.test(text)) {
-      return "command_shell_string";
+    const hasFlag = FLAG.test(text);
+    if (SECOND_PATH.test(text) || PROGRAM_THEN_MORE.test(text)) return "command_shell_string";
+    if (PROGRAM_END.test(text) && (isPath || !hasFlag)) {
+      return isPath && !hasFlag ? null : "command_ambiguous";
     }
-    if (PROGRAM_END.test(text)) return isPath ? null : "command_ambiguous";
-    if (!isPath) return "command_shell_string";
+    if (hasFlag || !isPath) return "command_shell_string";
     return HAS_SPACE.test(text.split(/[\\/]/).pop()) ? "command_ambiguous" : null;
   }
 
@@ -317,10 +329,8 @@
     try {
       config = parse(text);
     } catch (error) {
-      const tooDeep = error instanceof RangeError;
-      if (!tooDeep && !(error instanceof JsonError)) throw error;
-      const message = tooDeep ? "The file is nested too deeply" : error.message;
-      return { findings: [finding("invalid_json", [], message, tooDeep ? 0 : error.offset)], serverCount: 0 };
+      if (!(error instanceof JsonError)) throw error;
+      return { findings: [finding("invalid_json", [], error.message, error.offset)], serverCount: 0 };
     }
 
     const findings = [];

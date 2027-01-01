@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from mcp_config_validator import __version__
 from mcp_config_validator.validate import (
     Severity,
     check,
@@ -20,6 +21,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="mcp_config_validator",
         description="Validate Cursor MCP JSON configs (mcpServers).",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "path",
         nargs="?",

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from mcp_config_validator import __version__
 from mcp_config_validator.validate import format_report, validate
 
 SRC = str(Path(__file__).parents[1] / "src")
@@ -81,3 +82,14 @@ def test_messages_do_not_repeat_values() -> None:
 def test_report_without_a_count_does_not_invent_one() -> None:
     report = format_report(validate({"mcpServers": {"a": {"command": "node"}}}))
     assert report == "OK    0 error(s), 0 warning(s)"
+
+
+def test_names_cannot_control_the_terminal() -> None:
+    _, out, _ = run(stdin=b'{"mcpServers": {"a\\u001b[31m\\u009b31m\\u007f": {}}}')
+    assert not any(ord(c) < 32 or 127 <= ord(c) < 160 for c in out.replace("\r", "").replace("\n", ""))
+
+
+def test_version() -> None:
+    code, out, _ = run("--version")
+    assert code == 0
+    assert out.split() == ["mcp_config_validator", __version__]

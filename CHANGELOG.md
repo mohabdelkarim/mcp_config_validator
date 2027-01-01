@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- Installing keeps working after 18 February 2027, when setuptools stops accepting the old way of naming the license. Earlier versions may fail to install from that date.
+- On the website, a long line no longer slides over the line numbers when you scroll it sideways.
+- The website and the command line both reject files nested more than 100 levels deep.
+- A folder name with a space and a dash, such as `C:/Work -old/run.exe`, is now a warning instead of an error.
+- Control characters in names are escaped, so a file can't change the colors or text of your terminal.
+- New option `--version`. The Python package now includes its type hints.
+
 ## 0.2.0
 
 The website and the command line now give the same answer for the same file. Tests compare them on every change.

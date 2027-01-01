@@ -63,7 +63,7 @@ Messages name the server and the field, but never print the values of `args`, `e
 ### In GitHub Actions
 
 ```yaml
-- uses: actions/setup-python@v5
+- uses: actions/setup-python@v7
   with:
     python-version: "3.13"
 - run: pip install git+https://github.com/mohabdelkarim/mcp_config_validator.git

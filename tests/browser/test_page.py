@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import json
+import os
 import re
 import threading
 from collections.abc import Iterator
@@ -40,7 +41,7 @@ def site() -> Iterator[str]:
 @pytest.fixture(scope="module")
 def browser() -> Iterator[Browser]:
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = getattr(playwright, os.environ.get("BROWSER_NAME", "chromium")).launch()
         yield browser
         browser.close()
 
@@ -83,9 +84,15 @@ def test_note_sits_beside_its_line(page: Page) -> None:
 def test_old_result_disappears_when_the_text_changes(page: Page) -> None:
     check(page, VALID)
     expect(page.locator("#status")).to_have_text("No problems found in 1 server")
-    page.locator("#config").fill("{")
-    assert page.locator("#status").inner_text() == "Changed since the last check"
-    assert page.locator("#status").get_attribute("data-state") == ""
+    # Read the status in the same step as the edit, before the automatic new check.
+    status = page.evaluate("""() => {
+        const config = document.getElementById("config");
+        const status = document.getElementById("status");
+        config.value = "{";
+        config.dispatchEvent(new Event("input"));
+        return [status.textContent, status.dataset.state];
+    }""")
+    assert status == ["Changed since the last check", ""]
     expect(page.locator("#status")).to_have_text("The file can’t be read yet: 1 error")
 
 
@@ -146,6 +153,7 @@ def test_typing_in_a_long_file_keeps_the_scroll_position(page: Page) -> None:
 @pytest.mark.parametrize("width", WIDTHS)
 def test_page_never_scrolls_sideways(page: Page, width: int) -> None:
     page.set_viewport_size({"width": width, "height": 800})
+    page.reload()
     long_name = "n" * 120
     for text in (None, VALID, "{", json.dumps({"mcpServers": {long_name: {"command": f"npx --{long_name}"}}}, indent=2)):
         if text is not None:
@@ -158,6 +166,7 @@ def test_page_never_scrolls_sideways(page: Page, width: int) -> None:
 
 def test_narrow_screen_puts_the_note_under_its_line(page: Page) -> None:
     page.set_viewport_size({"width": 390, "height": 800})
+    page.reload()
     page.get_by_role("button", name="Edit file").click()
     check(page, BROKEN)
     follows = page.locator(".review .row").nth(4).evaluate("row => row.nextElementSibling.className")
@@ -224,3 +233,21 @@ def test_narrow_layout_does_not_wait_for_the_script(browser: Browser, site: str,
     assert sheet and file
     assert sheet["x"] + sheet["width"] <= width
     assert file["width"] == sheet["width"]
+
+
+def test_long_lines_do_not_cover_the_line_numbers(page: Page) -> None:
+    check(page, json.dumps({"mcpServers": {"a": {"command": "node", "args": ["x" * 400]}}}))
+    config = page.locator("#config")
+    config.evaluate("config => { config.scrollLeft = 300; }")
+    text, numbers = config.bounding_box(), page.locator("#numbers").bounding_box()
+    assert config.evaluate("config => config.scrollLeft") == 300
+    assert text and numbers
+    assert text["x"] >= numbers["x"] + numbers["width"]
+
+
+def test_redraws_when_the_window_becomes_narrow(page: Page) -> None:
+    page.set_viewport_size({"width": 390, "height": 800})
+    expect(page.locator(".review .note")).to_have_count(3)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    expect(page.locator("#notes .note")).to_have_count(3)
+    expect(page.locator("#config")).to_be_visible()

@@ -1,21 +1,22 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp_config_validator"
-version = "0.2.0"
+version = "0.2.1"
 description = "Validate Cursor mcp.json MCP configs and catch common mcpServers mistakes"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
   { name = "MOHAbdelkarim", email = "mohaabdelkarim2@gmail.com" },
 ]
 keywords = ["mcp", "cursor", "json", "validator"]
 classifiers = [
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
+  "Typing :: Typed",
   "Environment :: Console",
 ]
 dependencies = []
@@ -34,6 +35,9 @@ Repository = "https://github.com/mohabdelkarim/mcp_config_validator"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+mcp_config_validator = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -52,6 +52,9 @@ RULES: dict[str, Severity] = {
 
 Path = tuple[str | int, ...]
 
+# Parsers give up at different depths, so both validators stop at the same one.
+MAX_DEPTH = 100
+
 
 @dataclass(frozen=True)
 class Finding:
@@ -103,7 +106,12 @@ def check(raw: str) -> Result:
     except ValueError as exc:
         detail = str(exc)
     else:
-        return Result(validate(config), count_servers(config))
+        if not _too_deep(config):
+            findings = validate(config)
+            if isinstance(config, dict):
+                findings = [*_duplicates(config, ()), *findings]
+            return Result(findings, count_servers(config))
+        detail = "nested too deeply"
     return Result([_finding("invalid_json", (), f"invalid JSON: {detail}")], 0)
 
 
@@ -121,16 +129,17 @@ def validate(config: Any) -> list[Finding]:
     if not isinstance(config, dict):
         return [_finding("root_type", (), "the file must contain a JSON object")]
 
-    findings = list(_duplicates(config, ()))
     if "mcpServers" not in config:
         message = 'missing required key "mcpServers"'
-        return [*findings, _finding("missing_mcp_servers", (), message)]
+        return [_finding("missing_mcp_servers", (), message)]
 
     servers = config["mcpServers"]
     path: Path = ("mcpServers",)
     if not isinstance(servers, dict):
         message = f'"mcpServers" must be an object of named servers (got {_type_name(servers)})'
-        return [*findings, _finding("mcp_servers_type", path, message)]
+        return [_finding("mcp_servers_type", path, message)]
+
+    findings: list[Finding] = []
     if not servers:
         findings.append(_finding("no_servers", path, '"mcpServers" is empty'))
 
@@ -167,8 +176,13 @@ def _finding(code: str, path: Path, message: str) -> Finding:
     return Finding(RULES[code], code, message, path)
 
 
+# Names come from the file, so they must not be able to move the cursor, change
+# colors or reverse the text in a terminal. JSON already escapes the older codes.
+_CONTROL = re.compile("[\x7f-\x9f\u2028-\u202e\u2066-\u2069]")
+
+
 def _quote(text: str) -> str:
-    return json.dumps(text, ensure_ascii=False)
+    return _CONTROL.sub(lambda m: f"\\u{ord(m[0]):04x}", json.dumps(text, ensure_ascii=False))
 
 
 def _type_name(value: Any) -> str:
@@ -201,6 +215,21 @@ def _join(path: Path) -> str:
         else:
             text += f".{part}" if text else part
     return text
+
+
+def _too_deep(config: Any) -> bool:
+    """Tell whether objects and lists sit inside each other more than MAX_DEPTH times."""
+    level = [config] if isinstance(config, (dict, list)) else []
+    for _ in range(MAX_DEPTH):
+        level = [
+            child
+            for parent in level
+            for child in (parent.values() if isinstance(parent, dict) else parent)
+            if isinstance(child, (dict, list))
+        ]
+        if not level:
+            return False
+    return True
 
 
 def _duplicates(value: Any, path: Path) -> Iterator[Finding]:
@@ -333,10 +362,13 @@ def _command_problem(command: str) -> str | None:
     if not _HAS_SPACE.search(text):
         return None
     is_path = _PATH_START.match(text) is not None
-    if _FLAG.search(text) or _SECOND_PATH.search(text) or _PROGRAM_THEN_MORE.search(text):
+    has_flag = _FLAG.search(text) is not None
+    if _SECOND_PATH.search(text) or _PROGRAM_THEN_MORE.search(text):
         return "command_shell_string"
-    if _PROGRAM_END.search(text):
-        return None if is_path else "command_ambiguous"
+    if _PROGRAM_END.search(text) and (is_path or not has_flag):
+        return None if is_path and not has_flag else "command_ambiguous"
+    if has_flag:
+        return "command_shell_string"
     if not is_path:
         return "command_shell_string"
     last_part = re.split(r"[\\/]", text)[-1]
