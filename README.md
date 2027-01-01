@@ -29,7 +29,7 @@ For versioned configurations across several project types, see [stackmind](https
 
 ## Why this exists
 
-Cursor reads `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global). A tiny JSON mistake often fails silently until you waste time restarting and reading MCP logs. This tool checks the shape of your config in seconds.
+Cursor reads `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global). A small mistake in the JSON can stop a server from loading, and you only find out after a restart. This tool checks the structure of the file first.
 
 ## Install
 
@@ -98,10 +98,6 @@ Fixed:
 - `url` should use `https` (`http` is a warning)
 
 No network calls. It does not install packages or start MCP servers.
-
-## Keywords
-
-`cursor` · `mcp` · `mcp.json` · `mcpServers` · `model context protocol` · `json validator` · `cli`
 
 ## License
 
